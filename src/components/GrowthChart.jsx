@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, useInView } from 'framer-motion'
 import { fmt } from '../data/mock.js'
 
@@ -21,18 +21,30 @@ export default function GrowthChart({ data, metric = 'w', height = 300 }) {
   const ref = useRef(null)
   const inView = useInView(ref, { once: true, margin: '-40px' })
   const [active, setActive] = useState(data.length - 1)
+  const [px, setPx] = useState(W)
+  // Grafik digambar di kanvas 640 satuan lalu diperkecil mengikuti lebar layar, sehingga teks ikut mengecil
+  // (±5px di ponsel). `t` = faktor pengganti agar teks tetap terbaca; bernilai 1 (tak berubah) di layar lebar.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([e]) => setPx(e.contentRect.width || W))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [metric])
+  const t = Math.min(2, Math.max(1, 0.85 / (px / W)))
+  const pd = { ...pad, l: pad.l + Math.round((t - 1) * 16), b: pad.b + Math.round((t - 1) * 10) }
   const H = height
   const unit = metric === 'w' ? 'kg' : 'cm'
   const vals = data.map((d) => d[metric])
   const spread = metric === 'w' ? 1.4 : 4
   const lo = Math.floor(Math.min(...vals) - spread)
   const hi = Math.ceil(Math.max(...vals) + spread)
-  const x = (i) => pad.l + (i * (W - pad.l - pad.r)) / (data.length - 1)
-  const y = (v) => pad.t + ((hi - v) * (H - pad.t - pad.b)) / (hi - lo)
+  const x = (i) => pd.l + (i * (W - pd.l - pd.r)) / (data.length - 1)
+  const y = (v) => pd.t + ((hi - v) * (H - pd.t - pd.b)) / (hi - lo)
 
   const pts = data.map((d, i) => [x(i), y(d[metric])])
   const line = smooth(pts)
-  const area = `${line} L${x(data.length - 1)},${H - pad.b} L${x(0)},${H - pad.b} Z`
+  const area = `${line} L${x(data.length - 1)},${H - pd.b} L${x(0)},${H - pd.b} Z`
 
   // pita ilustrasi: garis tengah + selisih tetap
   const base = vals[0] - (metric === 'w' ? 0.2 : 0.8)
@@ -44,21 +56,23 @@ export default function GrowthChart({ data, metric = 'w', height = 300 }) {
 
   const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4)
   const a = data[active]
-  const tx = Math.min(Math.max(x(active), 80), W - 80)
+  const half = Math.max(80, 62 * t + 4)
+  const tx = Math.min(Math.max(x(active), half), W - half)
+  const ty = Math.max(y(a[metric]) - (38 * t + 14), 4)
 
   return (
     <figure className="chart" ref={ref} key={metric}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Grafik ${metric === 'w' ? 'berat badan' : 'tinggi badan'} dari ${fmt(vals[0])} ${unit} sampai ${fmt(vals[vals.length - 1])} ${unit}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ '--t': t }} role="img" aria-label={`Grafik ${metric === 'w' ? 'berat badan' : 'tinggi badan'} dari ${fmt(vals[0])} ${unit} sampai ${fmt(vals[vals.length - 1])} ${unit}`}>
         <defs>
           <linearGradient id={`ga-${metric}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#ED1566" stopOpacity=".28" />
             <stop offset="1" stopColor="#ED1566" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="grid" />
-            <text x={pad.l - 10} y={y(t) + 4} textAnchor="end" className="axis">{t.toFixed(metric === 'w' ? 1 : 0).replace('.', ',')}</text>
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={pd.l} x2={W - pd.r} y1={y(v)} y2={y(v)} className="grid" />
+            <text x={pd.l - 10} y={y(v) + 4} textAnchor="end" className="axis">{v.toFixed(metric === 'w' ? 1 : 0).replace('.', ',')}</text>
           </g>
         ))}
         <motion.path d={band} className="band" initial={{ opacity: 0 }} animate={inView ? { opacity: 1 } : {}} transition={{ duration: 1 }} />
@@ -68,7 +82,7 @@ export default function GrowthChart({ data, metric = 'w', height = 300 }) {
           <g key={d.date}>
             <text x={x(i)} y={H - 12} textAnchor="middle" className="axis">{d.m}</text>
             <motion.circle
-              cx={x(i)} cy={y(d[metric])} r={i === active ? 8 : 5.5}
+              cx={x(i)} cy={y(d[metric])} r={(i === active ? 8 : 5.5) * t}
               className={`dot ${i === active ? 'dot-on' : ''}`}
               initial={{ scale: 0 }} animate={inView ? { scale: 1 } : {}}
               style={{ transformOrigin: `${x(i)}px ${y(d[metric])}px` }}
@@ -79,8 +93,8 @@ export default function GrowthChart({ data, metric = 'w', height = 300 }) {
             />
           </g>
         ))}
-        <circle cx={x(active)} cy={y(a[metric])} r="14" className="pulse" />
-        <g transform={`translate(${tx},${Math.max(y(a[metric]) - 52, 4)})`} className="tip">
+        <circle cx={x(active)} cy={y(a[metric])} r={14 * t} className="pulse" />
+        <g transform={`translate(${tx},${ty}) scale(${t})`} className="tip">
           <rect x="-62" width="124" height="38" rx="12" />
           <text y="16" textAnchor="middle" className="tip-t">{fmt(a[metric])} {unit}</text>
           <text y="31" textAnchor="middle" className="tip-d">{a.date}</text>

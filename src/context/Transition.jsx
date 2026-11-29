@@ -58,9 +58,7 @@ export function TransitionProvider({ children }) {
         <motion.div className="curtain-layer curtain-a" initial={{ y: '100%' }} animate={a} />
         <motion.div className="curtain-layer curtain-b" initial={{ y: '100%' }} animate={b}>
           <motion.div className="curtain-word" initial={{ opacity: 0, y: 14 }} animate={t}>
-            <svg viewBox="0 0 64 64" width="44" height="44">
-              <path d="M32 50S14 40 14 27a9.5 9.5 0 0 1 18-4.4A9.5 9.5 0 0 1 50 27c0 13-18 23-18 23z" fill="#fff" />
-            </svg>
+            <img src="/logoo.png" alt="" className="curtain-logo" />
             <span>Posify</span>
           </motion.div>
         </motion.div>

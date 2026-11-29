@@ -11,6 +11,21 @@ npm run build      # hasil di /dist
 ```
 Deploy ke Vercel/Netlify: `vercel.json` dan `public/_redirects` sudah menangani SPA fallback.
 
+## Konfigurasi backend (autentikasi)
+```bash
+cp .env.example .env     # lalu isi VITE_API_URL dengan alamat backend
+```
+| Variabel | Bawaan | Keterangan |
+|---|---|---|
+| `VITE_API_URL` | `http://localhost:3000/api` | Alamat dasar API (tanpa `/` di akhir) |
+| `VITE_AUTH_LOGIN_PATH` | `/auth/login` | `POST {email, password}` |
+| `VITE_AUTH_REGISTER_PATH` | `/auth/register` | `POST {name, email, password, role}` |
+
+Respons yang dikenali: `{ token | access_token, user: { id, name | nama, email, role } }` (boleh dibungkus `data`).
+Bila bentuk request/respons backend berbeda, ubah di `src/lib/api.js` (bagian bertanda **SESUAIKAN**) dan
+`src/config.js` (nilai `role` yang dikirim, peran yang boleh didaftarkan). Backend harus mengizinkan CORS dari
+alamat frontend. Token disimpan di `localStorage` dan dikirim sebagai `Authorization: Bearer <token>` oleh `apiFetch()`.
+
 > Font (Baloo 2 + Plus Jakarta Sans) dimuat dari Google Fonts. Untuk demo offline, pasang
 > `@fontsource/baloo-2` dan `@fontsource/plus-jakarta-sans`, lalu import di `main.jsx`.
 
@@ -25,9 +40,10 @@ Deploy ke Vercel/Netlify: `vercel.json` dan `public/_redirects` sudah menangani 
 
 Semua ada di `:root` pada `src/index.css`. Font heading **Baloo 2** (bulat, hangat, ramah anak) + body **Plus Jakarta Sans** (jelas dibaca, karya desainer Indonesia).
 
-### Mengganti logo
-Letakkan logo di `public/logo.svg`, lalu di `src/components/ui.jsx` ubah `const LOGO_SRC = '/logo.svg'`.
-Logo sementara (hati dalam kotak) otomatis hilang. Jangan lupa ganti `public/favicon.svg`.
+### Logo
+Logo memakai `public/logoo.png` (komponen `Logo` di `src/components/ui.jsx`, tirai transisi di `src/context/Transition.jsx`,
+dan favicon di `index.html`). Untuk menggantinya cukup timpa berkas tersebut. Teks "Posify" di samping logo bisa
+dimatikan dengan `<Logo text={false} />` bila gambar logo sudah memuat tulisan.
 
 ## Animasi & transisi
 - **Transisi halaman (tirai dari bawah)** — `src/context/Transition.jsx`. Dua lapis layar naik dari bawah dengan sisi lurus (menutup penuh), rute berganti saat layar menutup, lalu terus naik ke atas. Pakai `<TLink to="...">`. Tambahkan prop `soft` untuk perpindahan tab di dalam aplikasi (fade-slide ringan) supaya tidak terasa berat.
@@ -38,20 +54,20 @@ Logo sementara (hati dalam kotak) otomatis hilang. Jangan lupa ganti `public/fav
 ## Struktur
 ```
 src/
-  context/   Transition.jsx (tirai + TLink) · Auth.jsx (peran demo + Guard)
+  context/   Transition.jsx (tirai + TLink) · Auth.jsx (login/daftar ke backend + Guard)
   components/ ui.jsx (ikon, logo, counter, badge, dll) · GrowthChart.jsx · Shell.jsx · Toast.jsx
-  pages/     Landing · Login · Parent (5 halaman) · Cadre (6 halaman) · NotFound
+  pages/     Landing · Login · Register · Parent (5 halaman) · Cadre (6 halaman) · NotFound
   data/      mock.js  ← SELURUH data sintetis; ganti dengan pemanggilan API
 ```
 
 ## Rute
 | Peran | Rute |
 |---|---|
-| Publik | `/` · `/masuk` |
+| Publik | `/` · `/masuk` · `/daftar` |
 | Orang Tua | `/ortu` · `/ortu/pertumbuhan` · `/ortu/imunisasi` · `/ortu/ringkasan` · `/ortu/koreksi` |
 | Kader / Bidan | `/kader` · `/kader/anak` · `/kader/kunjungan` · `/kader/verifikasi` · `/kader/rekap` · `/kader/buku` |
 
-Login demo tanpa kata sandi (peran disimpan di `sessionStorage`). **Hanya Bidan** yang dapat menekan *Sahkan* (sesuai PRD US-T01).
+Login memakai email + kata sandi ke backend; peran (`parent` / `cadre` / `midwife`) berasal dari respons server. **Hanya Bidan** yang dapat menekan *Sahkan* (sesuai PRD US-T01).
 
 ## Kesesuaian dengan PRD
 - Data sintetis saja; tidak ada identitas anak nyata.
@@ -64,10 +80,10 @@ Login demo tanpa kata sandi (peran disimpan di `sessionStorage`). **Hanya Bidan*
 
 ## Cakupan terhadap PRD
 Sudah (UI): FR-03/04/05/06/07, FR-09/10 (contoh), FR-12, FR-13, FR-14 (sebagian), FR-16 (UI ringkasan), FR-17 (permintaan koreksi), FR-18 (tombol ekspor contoh).
-Belum (butuh backend/tim lain): auth nyata + RBAC server, penyimpanan, audit trail nyata, kalkulasi z-score WHO, katalog imunisasi berversi, pembuatan ringkasan AI + safety checker, pengingat, chatbot RAG (opsional), panduan kader, peran reviewer.
+Belum (butuh backend/tim lain): RBAC server, penyimpanan, audit trail nyata, kalkulasi z-score WHO, katalog imunisasi berversi, pembuatan ringkasan AI + safety checker, pengingat, chatbot RAG (opsional), panduan kader, peran reviewer.
 
 ## Titik integrasi backend
-Ganti impor dari `data/mock.js` dengan pemanggilan API pada: `Parent.jsx` (series, vaccines, summary, tickets), `Cadre.jsx` (kids, queue, recap, books), dan `Auth.jsx` (login nyata).
+Ganti impor dari `data/mock.js` dengan pemanggilan API pada: `Parent.jsx` (series, vaccines, summary, tickets), `Cadre.jsx` (kids, queue, recap, books), (login/daftar sudah terhubung lewat `src/lib/api.js`).
 
 ## Saran alur demo (±3 menit)
-Landing (scroll morph) → Masuk **Kader** → Kunjungan baru (isi ukur, kirim) → Masuk **Bidan** → Verifikasi (sahkan) → Masuk **Orang Tua** → Grafik → Ringkasan → Ajukan koreksi.
+Landing (scroll morph) → Masuk sebagai **Kader** → Kunjungan baru (isi ukur, kirim) → Masuk **Bidan** → Verifikasi (sahkan) → Masuk **Orang Tua** → Grafik → Ringkasan → Ajukan koreksi.

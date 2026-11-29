@@ -113,7 +113,7 @@ function Hero() {
           Data tumbuh kembang anak yang rapi, disahkan bidan, dan mudah dibaca keluarga.
         </motion.p>
         <motion.div className="hero-cta" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.15, duration: 0.7 }}>
-          <TLink to="/masuk" className="btn btn-pri btn-lg">Coba demo <Icon n="arrow" size={20} /></TLink>
+          <TLink to="/daftar" className="btn btn-pri btn-lg">Daftar sekarang <Icon n="arrow" size={20} /></TLink>
           <a href="#cara" className="btn btn-ghost btn-lg">Lihat alurnya</a>
         </motion.div>
       </div>
@@ -216,11 +216,11 @@ function Roles() {
       <div className="roles">
         {roles.map((r, i) => (
           <Reveal key={r.id} delay={i * 0.12}>
-            <TLink to={`/masuk?role=${r.id}`} className="role-card">
+            <TLink to={`/daftar?role=${r.id}`} className="role-card">
               <span className="rc-ic"><Icon n={r.icon} size={34} /></span>
               <h3>{r.title}</h3>
               <ul>{r.pts.map((p, k) => (<li key={p} style={{ '--k': k }}><Icon n="check" size={15} sw={3} />{p}</li>))}</ul>
-              <span className="rc-go">Coba <Icon n="arrow" size={18} /></span>
+              <span className="rc-go">Daftar <Icon n="arrow" size={18} /></span>
             </TLink>
           </Reveal>
         ))}
@@ -246,8 +246,8 @@ function CTA() {
   return (
     <section className="cta-wrap">
       <Reveal className="cta">
-        <h2>Siap mencoba Posify?</h2>
-        <TLink to="/masuk" className="btn btn-white btn-lg">Coba demo <Icon n="arrow" size={20} /></TLink>
+        <h2>Siap memakai Posify?</h2>
+        <TLink to="/daftar" className="btn btn-white btn-lg">Daftar sekarang <Icon n="arrow" size={20} /></TLink>
       </Reveal>
     </section>
   )
@@ -270,7 +270,7 @@ export default function Landing() {
           <a href="#fitur">Fitur</a>
           <a href="#untuk">Peran</a>
         </nav>
-        <TLink to="/masuk" className="btn btn-pri">Coba demo</TLink>
+        <TLink to="/masuk" className="btn btn-pri">Masuk</TLink>
       </motion.header>
       <Hero />
       <Tour />
@@ -280,7 +280,7 @@ export default function Landing() {
       <CTA />
       <footer className="footer">
         <Logo size={30} />
-        <p>Prototype lomba web development. Seluruh data adalah data sintetis. Posify bukan pengganti Buku KIA maupun saran tenaga kesehatan.</p>
+        <p>Posify bukan pengganti Buku KIA maupun saran tenaga kesehatan.</p>
       </footer>
     </div>
   )
