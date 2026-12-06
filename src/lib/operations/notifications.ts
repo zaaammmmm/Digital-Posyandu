@@ -15,7 +15,7 @@ export async function getOperationalNotices(posyanduId: string, uid: string, rol
       const v = doc.data();
       notices.push({ id: `visit-${doc.id}`, title: "Verifikasi kunjungan",
         message: `Kunjungan tanggal ${String(v.visitDate || "-")} menunggu pemeriksaan.`,
-        href: `/health-worker/verifications/${doc.id}`, priority: "normal", createdAt: String(v.createdAt || "") });
+        href: "/kader/verifikasi", priority: "normal", createdAt: String(v.createdAt || "") });
     }
   }
   if (role === "cadre" || role === "posyandu_admin") {
@@ -26,10 +26,10 @@ export async function getOperationalNotices(posyanduId: string, uid: string, rol
     ]);
     for (const d of corrections.docs) notices.push({ id: `correction-${d.id}`, title: "Kunjungan perlu diperbaiki",
       message: `Kunjungan tanggal ${String(d.data().visitDate || "-")} dikembalikan oleh tenaga kesehatan.`,
-      href: "/cadre/followups", priority: "high", createdAt: String(d.data().rejectedAt || d.data().updatedAt || "") });
+      href: "/kader/tindaklanjut", priority: "high", createdAt: String(d.data().rejectedAt || d.data().updatedAt || "") });
     for (const d of [...immunizations.docs, ...supplements.docs]) notices.push({ id: `service-${d.id}`, title: "Layanan perlu ditindaklanjuti",
       message: "Catatan imunisasi atau suplemen ditolak dan perlu ditinjau ulang.",
-      href: "/cadre/followups", priority: "high", createdAt: String(d.data().updatedAt || "") });
+      href: "/kader/tindaklanjut", priority: "high", createdAt: String(d.data().updatedAt || "") });
   }
   if (role === "parent") {
     const children = await adminDb.collection("children").where("posyanduId", "==", posyanduId)
@@ -38,7 +38,7 @@ export async function getOperationalNotices(posyanduId: string, uid: string, rol
       const recent = await adminDb.collection("visits").where("posyanduId", "==", posyanduId)
         .where("childId", "==", child.id).limit(1).get();
       if (recent.empty) notices.push({ id: `child-${child.id}`, title: "Riwayat layanan belum tersedia",
-        message: "Belum ada kunjungan yang tercatat untuk anak ini.", href: `/parent/children/${child.id}`,
+        message: "Belum ada kunjungan yang tercatat untuk anak ini.", href: "/ortu",
         priority: "normal", createdAt: String(child.data().createdAt || "") });
     }
   }

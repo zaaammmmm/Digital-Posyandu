@@ -3,6 +3,15 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireAuth, isAuthError } from "@/lib/auth/server";
 import { scanKnowledgeDocument } from "@/lib/ai/prompt-injection";
 
+export async function GET(req: NextRequest) {
+  const auth = await requireAuth(req, ["content_reviewer", "system_admin"]);
+  if (isAuthError(auth)) return auth;
+  const snap = await adminDb.collection("knowledge_documents").limit(200).get();
+  const items = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    .sort((a: Record<string, unknown>, b: Record<string, unknown>) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req, ["content_reviewer", "system_admin"]);
   if (isAuthError(auth)) return auth;

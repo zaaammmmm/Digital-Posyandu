@@ -8,8 +8,13 @@ const ASSIGNABLE_ROLES: Role[] = ["parent", "cadre", "health_worker", "posyandu_
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req, ["posyandu_admin", "system_admin"]);
   if (isAuthError(auth)) return auth;
-  const memberships = await adminDb.collection("memberships")
-    .where("posyanduId", "==", auth.posyanduId).limit(200).get();
+  const [memberships, allActiveMemberships, usersSnap] = await Promise.all([
+    adminDb.collection("memberships").where("posyanduId", "==", auth.posyanduId).limit(200).get(),
+    adminDb.collection("memberships").where("status", "==", "active").limit(500).get(),
+    adminDb.collection("users").limit(200).get(),
+  ]);
+  const memberUidsInTenant = new Set(memberships.docs.map(d => String(d.data().userId || "")));
+  const activeAnywhereUids = new Set(allActiveMemberships.docs.map(d => String(d.data().userId || "")));
   const items = await Promise.all(memberships.docs.map(async doc => {
     const data = doc.data();
     try {
@@ -18,7 +23,18 @@ export async function GET(req: NextRequest) {
         disabled: user.disabled, role: data.role, status: data.status, membershipId: doc.id };
     } catch { return { uid: data.userId, role: data.role, status: data.status, unavailable: true }; }
   }));
-  return NextResponse.json({ items });
+  const pendingUsers = usersSnap.docs
+    .map(d => ({ uid: d.id, ...d.data() } as Record<string, unknown>))
+    .filter(u => !memberUidsInTenant.has(String(u.uid)) && !activeAnywhereUids.has(String(u.uid)) && u.accountStatus !== "disabled")
+    .map(u => ({
+      uid: String(u.uid),
+      email: typeof u.email === "string" ? u.email : null,
+      displayName: typeof u.displayName === "string" ? u.displayName : "",
+      requestedRole: typeof u.requestedRole === "string" ? u.requestedRole : null,
+      createdAt: typeof u.createdAt === "string" ? u.createdAt : "",
+    }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return NextResponse.json({ items, pendingUsers });
 }
 
 export async function POST(req: NextRequest) {

@@ -4,6 +4,18 @@ import { requireAuth, isAuthError } from "@/lib/auth/server";
 import { writeAuditLog } from "@/lib/audit/audit-logger";
 import { validateImmunizationRuleDraft } from "@/lib/schedule/immunization-rule-validation";
 
+export async function GET(req: NextRequest) {
+  const auth = await requireAuth(req, ["content_reviewer", "posyandu_admin", "health_worker", "cadre", "parent"]);
+  if (isAuthError(auth)) return auth;
+  let query = adminDb.collection("immunization_schedule_rules");
+  const snap = auth.role === "content_reviewer"
+    ? await query.limit(200).get()
+    : await query.where("status", "==", "approved").limit(200).get();
+  const items = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    .sort((a: Record<string, unknown>, b: Record<string, unknown>) => Number(a.targetAgeMonths || 0) - Number(b.targetAgeMonths || 0));
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req, ["content_reviewer"]);
   if (isAuthError(auth)) return auth;

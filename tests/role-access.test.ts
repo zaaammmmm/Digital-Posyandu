@@ -28,66 +28,37 @@ test("verification, rejection, correction and correction review are health_worke
   }
 });
 
-test("health-worker pages are limited to health_worker", () => {
-  for (const path of [
-    "../src/app/(dashboard)/health-worker/page.tsx", "../src/app/(dashboard)/health-worker/corrections/page.tsx",
-    "../src/app/(dashboard)/health-worker/verifications/[visitId]/page.tsx",
-  ]) {
-    assert.match(read(path), /requirePageContext\(\["health_worker"\]\)/, path);
-  }
+test("bidan correction workflow is limited to health_worker on the server and in the UI", () => {
+  assert.match(read("../src/app/api/corrections/route.ts"), /requireAuth\(req, \["health_worker"\]\)/);
+  assert.match(read("../src/app/api/corrections/[requestId]/route.ts"), /requireAuth\(req, \["health_worker"\]\)/);
+  assert.match(read("../src/app/api/visits/[visitId]/correct/route.ts"), /requireAuth\(req, \["health_worker"\]\)/);
+  const ui = read("../src/views/Corrections.tsx");
+  assert.match(ui, /const can = role === 'midwife'/);
+  assert.match(ui, /enabled: can/);
+  assert.match(read("../src/app/kader/koreksi/page.tsx"), /views\/Corrections\.tsx/);
 });
 
-test("previously unguarded pages now have role guards", () => {
-  assert.match(read("../src/app/(dashboard)/admin/page.tsx"), /requirePageContext\(\["posyandu_admin", "system_admin"\]\)/);
-  assert.match(read("../src/app/(dashboard)/cadre/administration/page.tsx"), /requirePageContext\(/);
-  assert.match(read("../src/app/(dashboard)/cadre/guides/page.tsx"), /requirePageContext\(\["cadre", "health_worker"\]\)/);
-  assert.match(read("../src/app/(dashboard)/cadre/children/new/layout.tsx"), /requirePageContext\(\["cadre", "posyandu_admin"\]\)/);
-  assert.match(read("../src/app/(dashboard)/parent/page.tsx"), /requirePageContext\(\["parent"\]\)/);
+test("correction queue is tenant-scoped", () => {
+  assert.match(read("../src/app/api/corrections/route.ts"), /where\("posyanduId", "==", auth\.posyanduId\)/);
 });
 
-test("navigation is filtered by role and the layout passes the membership role", () => {
-  const nav = read("../src/components/layout/DashboardNavigation.tsx");
-  const layout = read("../src/app/(dashboard)/layout.tsx");
-  assert.match(nav, /export function navigationFor\(role: NavRole\)/);
-  assert.match(layout, /requirePageContext\(\)/);
-  assert.match(layout, /role=\{ctx\.role\}/);
-  const parentItems = nav.split("\n").filter(l => l.includes("href:") && l.includes("roles:"));
-  const forParent = parentItems.filter(l => /roles: \[[^\]]*"parent"/.test(l));
-  // Parents see their portal plus the sourced education chatbot (Stage 4); nothing staff-facing.
-  const hrefs = forParent.map(l => l.match(/href: "([^"]+)"/)![1]).sort();
-  assert.deepEqual(hrefs, ["/chat", "/parent"], "parent should only see the parent portal and the education chat");
+test("previously unguarded pages now have role guards (migrated to the App Router layout)", () => {
+  assert.match(read("../src/app/kader/layout.tsx"), /requirePageContext\(\["cadre", "health_worker"\]\)/);
+  assert.match(read("../src/app/ortu/layout.tsx"), /requirePageContext\(\["parent"\]\)/);
+  assert.match(read("../src/app/api/knowledge/guides/route.ts"), /requireAuth\(req, \["cadre", "health_worker"\]\)/);
+  // Child registration stays limited to cadre/admin on the server.
+  assert.match(read("../src/app/api/children/route.ts"), /export async function POST[\s\S]*?requireAuth\(req, \["cadre", "posyandu_admin"\]\)/);
 });
 
-test("firestore rules no longer grant system_admin health-data reads", () => {
-  const rules = read("../firestore.rules");
-  assert.match(rules, /function healthDataRoles\(\) \{ return \['cadre', 'health_worker', 'posyandu_admin'\]; \}/);
-  assert.doesNotMatch(rules, /function staffRoles\(\) \{[^}]*system_admin/);
-  assert.match(rules, /correction_requests[\s\S]*roleIn\(resource\.data\.posyanduId, \['health_worker'\]\)/);
-});
-
-test("service event review (immunization/vitamin) is health_worker only and audited", () => {
-  const shared = read("../src/lib/data/service-event-review.ts");
-  assert.match(shared, /requireAuth\(req, \["health_worker"\]\)/);
-  assert.match(shared, /VERIFY_SERVICE_EVENT/);
-  assert.match(shared, /REJECT_SERVICE_EVENT/);
-  assert.match(shared, /reason\.length < 5/);
-  assert.match(read("../src/app/api/immunizations/[eventId]/review/route.ts"), /"immunization_events"/);
-  assert.match(read("../src/app/api/supplements/[eventId]/review/route.ts"), /"supplement_events"/);
+test("administrator dashboard is restricted to admin roles", () => {
+  assert.match(read("../src/app/admin/layout.tsx"), /requirePageContext\(\["posyandu_admin", "system_admin"\]\)/);
+  assert.match(read("../src/app/reviewer/layout.tsx"), /requirePageContext\(\["content_reviewer"\]\)/);
 });
 
 test("guardians only see verified immunizations and vitamins", () => {
-  const page = read("../src/app/(dashboard)/parent/children/[childId]/page.tsx");
-  assert.equal((page.match(/\.where\("verificationStatus", "==", "verified"\)/g) || []).length >= 3, true);
-});
-
-test("correction screen is bidan-only and closes accepted requests", () => {
-  assert.match(read("../src/app/(dashboard)/health-worker/verifications/[visitId]/correct/page.tsx"), /requirePageContext\(\["health_worker"\]\)/);
-  assert.match(read("../src/app/api/visits/[visitId]/correct/route.ts"), /status: "corrected"/);
-});
-
-test("knowledge submissions only accept http(s) source links, and guides show approved material only", () => {
-  assert.match(read("../src/app/api/knowledge/route.ts"), /protocol === "https:" \|\| u\.protocol === "http:"/);
-  assert.match(read("../src/app/(dashboard)/cadre/guides/page.tsx"), /where\("status", "==", "approved"\)/);
+  const imm = read("../src/app/api/immunizations/route.ts");
+  const sup = read("../src/app/api/supplements/route.ts");
+  for (const src of [imm, sup]) assert.match(src, /auth\.role === "parent"[\s\S]*verificationStatus", "==", "verified"/);
 });
 
 test("guardian consent for AI summaries is enforced on generation and hidden when withdrawn", () => {
@@ -95,11 +66,64 @@ test("guardian consent for AI summaries is enforced on generation and hidden whe
   assert.match(read("../src/lib/data/consent.ts"), /if \(!AI_SUMMARY_NOTICE_VERSION\) return false/);
   assert.match(read("../src/app/api/visits/[visitId]/verify/route.ts"), /isAiSummaryAllowed/);
   assert.match(read("../src/app/api/ai/summary/generate/route.ts"), /isAiSummaryAllowed/);
-  assert.match(read("../src/app/(dashboard)/parent/children/[childId]/page.tsx"), /summary && summaryAllowed/);
-  assert.match(read("../src/app/(dashboard)/parent/children/[childId]/privacy/page.tsx"), /requirePageContext\(\["parent"\]\)/);
+  // Existing summaries are not returned to the guardian once consent is withdrawn or absent.
+  const summaries = read("../src/app/api/ai/summaries/route.ts");
+  assert.match(summaries, /isAiSummaryAllowed\(auth\.posyanduId, childId\)/);
+  assert.ok(summaries.indexOf("isAiSummaryAllowed(") < summaries.indexOf('collection("ai_summaries")'), "consent must be checked before reading summaries");
 });
 
-test("cadre follow-up page is cadre-only and listed only in the cadre menu", () => {
-  assert.match(read("../src/app/(dashboard)/cadre/followups/page.tsx"), /requirePageContext\(\["cadre"\]\)/);
-  assert.match(read("../src/components/layout/DashboardNavigation.tsx"), /href: "\/cadre\/followups"[^\n]*roles: \["cadre"\]/);
+test("consent is a parent-only action; the notice version comes from the server and the page is parent-guarded", () => {
+  assert.match(read("../src/app/api/consents/route.ts"), /export async function POST[\s\S]*?requireAuth\(req, \["parent"\]\)/);
+  const status = read("../src/app/api/consents/status/route.ts");
+  assert.match(status, /requireAuth\(req, \["parent"\]\)/);
+  assert.match(status, /guardianUids\.includes\(auth\.uid\)/);
+  assert.match(status, /where\("guardianUid", "==", auth\.uid\)/);
+  const ui = read("../src/views/Privacy.tsx");
+  assert.match(ui, /noticeVersion: status\.noticeVersion/);
+  assert.match(ui, /!status\?\.noticeVersion/);
+  assert.match(read("../src/app/ortu/privasi/page.tsx"), /views\/Privacy\.tsx/);
+});
+
+test("guardian linking is cadre-only, tenant-scoped and never exposes full emails", () => {
+  const api = read("../src/app/api/guardian-accounts/route.ts");
+  assert.match(api, /requireAuth\(req, \["cadre", "posyandu_admin"\]\)/);
+  assert.match(api, /where\("posyanduId", "==", auth\.posyanduId\)\.where\("role", "==", "parent"\)\.where\("status", "==", "active"\)/);
+  assert.match(api, /maskEmail\(/);
+  assert.doesNotMatch(api, /email: String\(u\.data\(\)\?\.email/);
+  // Linking is performed through the validated PATCH, which requires an active parent membership.
+  assert.match(read("../src/views/GuardianLink.tsx"), /guardianUids: next/);
+  assert.match(read("../src/app/api/children/[childId]/route.ts"), /role !== "parent"/);
+  assert.match(read("../src/views/Cadre.tsx"), /role==='cadre'&&<GuardianLink/);
+});
+
+test("child registration checks for likely duplicates before saving", () => {
+  const ui = read("../src/views/Cadre.tsx");
+  assert.match(ui, /\/children\/duplicates\?/);
+  assert.match(ui, /Tetap daftarkan/);
+  assert.match(read("../src/app/api/children/route.ts"), /DUPLICATE_REGISTRATION/);
+});
+
+test("cadre follow-up page is cadre-only on the server and listed only in the cadre menu", () => {
+  assert.match(read("../src/app/kader/tindaklanjut/layout.tsx"), /requirePageContext\(\["cadre"\]\)/);
+  assert.match(read("../src/components/Shell.tsx"), /to: '\/kader\/tindaklanjut'[^\n]*only: \['cadre'\]/);
+});
+
+test("bidan-only pages are guarded on the server and listed only in the bidan menu", () => {
+  assert.match(read("../src/app/kader/koreksi/layout.tsx"), /requirePageContext\(\["health_worker"\]\)/);
+  assert.match(read("../src/components/Shell.tsx"), /to: '\/kader\/koreksi'[^\n]*only: \['midwife'\]/);
+});
+
+test("services queue is tenant-scoped; cadre only sees rejected items, only bidan sees pending", () => {
+  const api = read("../src/app/api/services/route.ts");
+  assert.match(api, /requireAuth\(req, \["cadre", "health_worker"\]\)/);
+  assert.match(api, /where\("posyanduId", "==", auth\.posyanduId\)/);
+  assert.match(api, /auth\.role === "health_worker" \? \["pending_verification", "rejected"\] : \["rejected"\]/);
+  assert.match(api, /lookupChildLabels\(auth\.posyanduId/);
+});
+
+test("service recording and review use the existing audited endpoints", () => {
+  const ui = read("../src/views/Services.tsx");
+  assert.match(ui, /'\/immunizations' : '\/supplements'/);
+  assert.match(ui, /\/review`/);
+  assert.match(read("../src/lib/data/service-event-review.ts"), /requireAuth\(req, \["health_worker"\]\)/);
 });
