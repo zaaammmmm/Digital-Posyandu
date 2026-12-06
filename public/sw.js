@@ -1,5 +1,5 @@
-const CACHE_NAME = "digital-posyandu-static-v1";
-const STATIC_URLS = ["/icon.svg", "/logoo.png", "/manifest.webmanifest"];
+const CACHE_NAME = "digital-posyandu-static-v2";
+const STATIC_URLS = ["/icon-192.png", "/icon-512.png", "/logoo.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
