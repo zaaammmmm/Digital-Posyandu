@@ -3,7 +3,7 @@ import "../index.css";
 import Providers from "./providers";
 
 export const metadata: Metadata = {
-  title: "Digital Posyandu",
+  title: "Posify",
   description: "Sistem informasi layanan Posyandu",
 };
 

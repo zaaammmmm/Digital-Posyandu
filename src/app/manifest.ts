@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Digital Posyandu — Posify",
-    short_name: "Digital Posyandu",
+    name: "Posify",
+    short_name: "Posify",
     description: "Sistem pencatatan layanan Posyandu dan pemantauan tumbuh kembang anak",
     start_url: "/masuk",
     display: "standalone",
