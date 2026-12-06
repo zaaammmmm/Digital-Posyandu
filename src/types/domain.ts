@@ -112,3 +112,23 @@ export interface EducationContent {
   version: string;
   status: "published" | "draft" | "deprecated";
 }
+
+export interface DevelopmentalScreening {
+  id: string;
+  posyanduId: string;
+  childId: string;
+  visitId?: string | null;
+  screeningDate: string;
+  instrumentName: string;
+  instrumentVersion: string;
+  resultCategory: "sesuai" | "meragukan" | "perlu_rujukan" | "perlu_verifikasi";
+  referralPathway?: string | null;
+  notes?: string | null;
+  recordedBy: string;
+  verificationStatus: "pending_verification" | "verified" | "rejected";
+  verifiedBy?: string | null;
+  verifiedAt?: string | null;
+  rejectionReason?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

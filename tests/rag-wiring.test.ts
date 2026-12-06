@@ -13,8 +13,21 @@ test("chat API is limited to parent/cadre/health_worker, rate limited, and never
   assert.match(src, /reasonCodes: _omit/); // internal reason codes are not returned to the browser
 });
 
-test("chat page is guarded by role", () => {
-  assert.match(read("../src/app/(dashboard)/chat/page.tsx"), /requirePageContext\(\["parent", "cadre", "health_worker"\]\)/);
+test("chat is reachable only through the parent and cadre/bidan shells, which are role guarded on the server", () => {
+  // /ortu/tanya and /kader/tanya inherit the layout guards; together they cover exactly the chat API roles.
+  assert.match(read("../src/app/ortu/layout.tsx"), /requirePageContext\(\["parent"\]\)/);
+  assert.match(read("../src/app/kader/layout.tsx"), /requirePageContext\(\["cadre", "health_worker"\]\)/);
+  for (const path of ["../src/app/ortu/tanya/page.tsx", "../src/app/kader/tanya/page.tsx"]) {
+    assert.match(read(path), /views\/Chat\.tsx/, path);
+  }
+});
+
+test("chat UI posts only the question, renders text (never HTML), and links only http(s) sources", () => {
+  const ui = read("../src/views/Chat.tsx");
+  assert.match(ui, /apiFetch\('\/ai\/chat', \{ method: 'POST', body: \{ question \}/);
+  assert.doesNotMatch(ui, /dangerouslySetInnerHTML/);
+  assert.match(ui, /\^https\?:\\\/\\\//);
+  assert.match(ui, /MAX = 500/);
 });
 
 test("knowledge create/approve scan for injection and approval triggers indexing", () => {

@@ -2,6 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireAuth, isAuthError } from "@/lib/auth/server";
 
+export async function GET(req: NextRequest) {
+  const auth = await requireAuth(req, ["parent"]);
+  if (isAuthError(auth)) return auth;
+  const snap = await adminDb.collection("correction_requests")
+    .where("requestedBy", "==", auth.uid).limit(100).get();
+  const items = snap.docs.filter(doc => doc.data().posyanduId === auth.posyanduId)
+    .map(doc => ({ id: doc.id, ...doc.data() }));
+  return NextResponse.json({ items },
+    { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req, ["parent"]);
   if (isAuthError(auth)) return auth;
@@ -10,7 +21,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Kunjungan dan alasan koreksi (minimal 5 karakter) wajib diisi" }, { status: 400 });
   }
   const visit = await adminDb.collection("visits").doc(body.visitId).get();
-  if (!visit.exists || visit.data()?.posyanduId !== auth.posyanduId || visit.data()?.guardianUid !== auth.uid) {
+  const visitData = visit.data();
+  if (!visit.exists || visitData?.posyanduId !== auth.posyanduId) {
+    return NextResponse.json({ error: "Tidak berhak mengajukan koreksi untuk kunjungan ini" }, { status: 403 });
+  }
+  const child = await adminDb.collection("children").doc(String(visitData.childId || "")).get();
+  if (!child.exists || child.data()?.posyanduId !== auth.posyanduId || !(child.data()?.guardianUids || []).includes(auth.uid)) {
     return NextResponse.json({ error: "Tidak berhak mengajukan koreksi untuk kunjungan ini" }, { status: 403 });
   }
   const ref = adminDb.collection("correction_requests").doc();

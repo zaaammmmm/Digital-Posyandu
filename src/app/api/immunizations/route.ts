@@ -10,7 +10,9 @@ export async function GET(req: NextRequest) {
   const child = await adminDb.collection("children").doc(childId).get();
   if (!child.exists || child.data()?.posyanduId !== auth.posyanduId) return NextResponse.json({ error: "Anak tidak ditemukan" }, { status: 404 });
   if (auth.role === "parent" && !(child.data()?.guardianUids || []).includes(auth.uid)) return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
-  const snap = await adminDb.collection("immunization_events").where("childId", "==", childId).limit(100).get();
+  let query = adminDb.collection("immunization_events").where("childId", "==", childId);
+  if (auth.role === "parent") query = query.where("verificationStatus", "==", "verified") as typeof query;
+  const snap = await query.limit(100).get();
   return NextResponse.json({ items: snap.docs.map(d => ({ id: d.id, ...d.data() })) });
 }
 export async function POST(req: NextRequest) {

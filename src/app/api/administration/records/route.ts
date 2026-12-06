@@ -3,7 +3,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { requireAuth, isAuthError } from "@/lib/auth/server";
 import { writeAuditLog } from "@/lib/audit/audit-logger";
 
-const RECORD_TYPES = ["activity", "attendance", "minutes", "home_visit", "inventory"] as const;
+const RECORD_TYPES = ["activity", "attendance", "minutes", "home_visit", "inventory", "guest_book", "document_archive"] as const;
 type RecordType = typeof RECORD_TYPES[number];
 
 function validDate(value: unknown): value is string {
@@ -41,6 +41,8 @@ export async function POST(req: NextRequest) {
       title: body.title.trim().slice(0, 160),
       recordDate: body.recordDate,
       description: typeof body.description === "string" ? body.description.trim().slice(0, 4000) : "",
+      responsiblePerson: typeof body.responsiblePerson === "string" ? body.responsiblePerson.trim().slice(0, 120) : "",
+      attachmentNote: typeof body.attachmentNote === "string" ? body.attachmentNote.trim().slice(0, 300) : "",
       status: "recorded",
       posyanduId: auth.posyanduId,
       createdBy: auth.uid,
@@ -81,6 +83,14 @@ export async function PATCH(req: NextRequest) {
       if (body.description !== undefined) {
         if (typeof body.description !== "string") throw new Error("INVALID_DESCRIPTION");
         changes.description = body.description.trim().slice(0, 4000);
+      }
+      if (body.responsiblePerson !== undefined) {
+        if (typeof body.responsiblePerson !== "string") throw new Error("INVALID_DESCRIPTION");
+        changes.responsiblePerson = body.responsiblePerson.trim().slice(0, 120);
+      }
+      if (body.attachmentNote !== undefined) {
+        if (typeof body.attachmentNote !== "string") throw new Error("INVALID_DESCRIPTION");
+        changes.attachmentNote = body.attachmentNote.trim().slice(0, 300);
       }
       if (body.recordDate !== undefined) {
         if (!validDate(body.recordDate)) throw new Error("INVALID_DATE");

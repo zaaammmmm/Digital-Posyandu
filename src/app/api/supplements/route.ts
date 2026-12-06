@@ -2,6 +2,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireAuth, isAuthError } from "@/lib/auth/server";
 
+export async function GET(req: NextRequest) {
+  const auth = await requireAuth(req, ["parent", "cadre", "health_worker", "posyandu_admin"]);
+  if (isAuthError(auth)) return auth;
+  const childId = req.nextUrl.searchParams.get("childId");
+  if (!childId) return NextResponse.json({ error: "childId wajib diisi" }, { status: 400 });
+  const child = await adminDb.collection("children").doc(childId).get();
+  if (!child.exists || child.data()?.posyanduId !== auth.posyanduId) return NextResponse.json({ error: "Anak tidak ditemukan" }, { status: 404 });
+  if (auth.role === "parent" && !(child.data()?.guardianUids || []).includes(auth.uid)) return NextResponse.json({ error: "Akses ditolak" }, { status: 403 });
+  let query = adminDb.collection("supplement_events").where("childId", "==", childId);
+  if (auth.role === "parent") query = query.where("verificationStatus", "==", "verified") as typeof query;
+  const snap = await query.limit(100).get();
+  return NextResponse.json({ items: snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) });
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req, ["cadre", "health_worker"]);
   if (isAuthError(auth)) return auth;

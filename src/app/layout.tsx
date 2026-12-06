@@ -1,24 +1,21 @@
-import React from "react";
-import { Poppins } from "next/font/google";
-import "./globals.css";
+import type { Metadata } from "next";
+import "../index.css";
+import Providers from "./providers";
 
-const poppins = Poppins({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-  variable: "--font-poppins",
-});
-
-export const metadata = {
-  title: "Digital Posyandu — Sistem Buku & Administrasi Terintegrasi",
-  description: "Digitalisasi buku Posyandu dengan ringkasan aman dan audit trail",
+export const metadata: Metadata = {
+  title: "Digital Posyandu",
+  description: "Sistem informasi layanan Posyandu",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="id" className={poppins.variable}>
-      <body className="min-h-screen antialiased">
-        {children}
+    <html lang="id">
+      <body>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

@@ -4,7 +4,7 @@ import { requireAuth, isAuthError } from "@/lib/auth/server";
 import { writeAuditLog } from "@/lib/audit/audit-logger";
 
 export async function GET(req: NextRequest) {
-  const auth = await requireAuth(req, ["posyandu_admin", "system_admin"]);
+  const auth = await requireAuth(req, ["posyandu_admin", "cadre", "health_worker"]);
   if (isAuthError(auth)) return auth;
   const from = req.nextUrl.searchParams.get("from");
   const to = req.nextUrl.searchParams.get("to");
